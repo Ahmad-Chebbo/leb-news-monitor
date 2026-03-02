@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useCallback, useState, useEffect } from "react";
+import { Grid3X3, LayoutGrid, Columns2 } from "lucide-react";
 import type { FeedItem } from "@/app/api/feeds/route";
 import {
   CATEGORY_LABELS,
@@ -25,7 +26,8 @@ interface SourceGroup {
 export function LiveFeed() {
   const { items: allItems, newIds, sources: sourceCount, fetchedAt, isLoading, isStreaming } = useFeedStream();
 
-  const { prefs, toggleSource, syncSources } = useFeedPrefs();
+  const { prefs, toggleSource, syncSources, setDensity } = useFeedPrefs();
+  const density = prefs.density;
 
   // Filter state
   const [activeCategory, setActiveCategory] = useState<FeedCategory | "all">("all");
@@ -216,6 +218,30 @@ export function LiveFeed() {
               {totalItems}
             </span>
 
+            {/* Density selector */}
+            <div className="flex items-center gap-0.5">
+              {([
+                { value: "compact",     Icon: Grid3X3,   label: "Compact" },
+                { value: "comfortable", Icon: LayoutGrid, label: "Comfortable" },
+                { value: "spacious",    Icon: Columns2,   label: "Spacious" },
+              ] as const).map(({ value, Icon, label }) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => setDensity(value)}
+                  aria-label={`${label} layout`}
+                  aria-pressed={density === value}
+                  className={`p-1.5 rounded-md transition-colors cursor-pointer ${
+                    density === value
+                      ? "text-foreground bg-foreground/10"
+                      : "text-muted-foreground hover:text-foreground hover:bg-foreground/5"
+                  }`}
+                >
+                  <Icon size={14} />
+                </button>
+              ))}
+            </div>
+
             <ThemeToggle />
             <FeedSettings
               sources={allSourceInfo}
@@ -328,17 +354,17 @@ export function LiveFeed() {
       <main ref={scrollRef} className="flex-1 overflow-y-auto overscroll-contain">
         <div className="p-2.5 sm:p-4">
           {isLoading && (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2 sm:gap-3">
+            <div className={`grid ${{ compact: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4", comfortable: "grid-cols-1 md:grid-cols-2 xl:grid-cols-3", spacious: "grid-cols-1 lg:grid-cols-2" }[density]} gap-2 sm:gap-3`}>
               {Array.from({ length: 12 }).map((_, i) => (
-                <FeedCardSkeleton key={i} />
+                <FeedCardSkeleton key={i} density={density} />
               ))}
             </div>
           )}
 
           {!isLoading && visibleItems.length > 0 && (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2 sm:gap-3">
+            <div className={`grid ${{ compact: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4", comfortable: "grid-cols-1 md:grid-cols-2 xl:grid-cols-3", spacious: "grid-cols-1 lg:grid-cols-2" }[density]} gap-2 sm:gap-3`}>
               {visibleItems.map((item) => (
-                <FeedCard key={item.id} item={item} isNew={newIds.has(item.id)} />
+                <FeedCard key={item.id} item={item} isNew={newIds.has(item.id)} density={density} />
               ))}
             </div>
           )}

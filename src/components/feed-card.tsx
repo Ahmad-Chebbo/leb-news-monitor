@@ -9,6 +9,17 @@ function isRtl(text: string): boolean {
   return RTL_REGEX.test(text);
 }
 
+function highlight(text: string, query: string): React.ReactNode {
+  if (!query) return text;
+  const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const parts = text.split(new RegExp(`(${escaped})`, "gi"));
+  return parts.map((part, i) =>
+    part.toLowerCase() === query.toLowerCase()
+      ? <mark key={i} className="bg-primary/25 text-foreground not-italic rounded-sm px-px">{part}</mark>
+      : part
+  );
+}
+
 function timeAgo(dateStr: string): string {
   const then = new Date(dateStr).getTime();
   if (!dateStr || isNaN(then)) return "—";
@@ -23,9 +34,11 @@ function timeAgo(dateStr: string): string {
 export const FeedCard = memo(function FeedCard({
   item,
   isNew,
+  searchQuery = "",
 }: {
   item: FeedItem;
   isNew?: boolean;
+  searchQuery?: string;
 }) {
   const rtl = isRtl(item.title);
   const [imgError, setImgError] = useState(false);
@@ -73,7 +86,7 @@ export const FeedCard = memo(function FeedCard({
                 dir={rtl ? "rtl" : "ltr"}
                 lang={rtl ? "ar" : undefined}
               >
-                {item.title}
+                {highlight(item.title, searchQuery)}
               </h3>
 
               {item.snippet && (
@@ -82,7 +95,7 @@ export const FeedCard = memo(function FeedCard({
                   dir={rtl ? "rtl" : "ltr"}
                   lang={rtl ? "ar" : undefined}
                 >
-                  {item.snippet}
+                  {highlight(item.snippet, searchQuery)}
                 </p>
               )}
             </div>

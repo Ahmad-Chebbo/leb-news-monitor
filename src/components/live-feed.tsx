@@ -31,6 +31,12 @@ export function LiveFeed() {
   const [activeCategory, setActiveCategory] = useState<FeedCategory | "all">("all");
   const [activeSource, setActiveSource] = useState<string | null>(null);
   const [visibleCount, setVisibleCount] = useState(ITEMS_PER_PAGE);
+  const [searchQuery, setSearchQuery] = useState("");
+
+  const handleSearchChange = useCallback((q: string) => {
+    setSearchQuery(q);
+    setVisibleCount(ITEMS_PER_PAGE);
+  }, []);
 
   // Refs for infinite scroll
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -64,14 +70,21 @@ export function LiveFeed() {
   // Filtered + sorted items (single flat list)
   const filteredItems = useMemo(() => {
     if (!allItems.length) return [];
+    const q = searchQuery.trim().toLowerCase();
 
     return allItems.filter((item) => {
       if (prefs.hidden.has(item.source)) return false;
       if (activeCategory !== "all" && item.sourceCategory !== activeCategory) return false;
       if (activeSource && item.source !== activeSource) return false;
+      if (q) {
+        const inTitle   = item.title.toLowerCase().includes(q);
+        const inSnippet = item.snippet?.toLowerCase().includes(q) ?? false;
+        const inSource  = item.source.toLowerCase().includes(q);
+        if (!inTitle && !inSnippet && !inSource) return false;
+      }
       return true;
     });
-  }, [allItems, prefs.hidden, activeCategory, activeSource]);
+  }, [allItems, prefs.hidden, activeCategory, activeSource, searchQuery]);
 
   // Reset visible count when filters change
   const handleCategoryChange = useCallback((cat: FeedCategory | "all") => {
@@ -228,6 +241,43 @@ export function LiveFeed() {
 
       {/* ── Filter Bar ── */}
       <div className="shrink-0 border-b border-border/40 bg-secondary/10 pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
+        {/* Search row */}
+        <div className="px-3 sm:px-4 pt-1.5 sm:pt-2 pb-1 border-b border-border/20">
+          <div className="relative">
+            <svg
+              className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3 h-3 text-muted-foreground/50 pointer-events-none"
+              viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
+            >
+              <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+            </svg>
+            <input
+              type="search"
+              placeholder="Search articles..."
+              value={searchQuery}
+              onChange={(e) => handleSearchChange(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Escape") handleSearchChange(""); }}
+              className="w-full pl-7 pr-16 py-1.5 sm:py-1 text-xs bg-background border border-border/50 rounded-md text-foreground placeholder:text-muted-foreground/40 focus:outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/20 transition-colors"
+            />
+            {searchQuery.trim() && (
+              <span className="absolute right-8 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground/60 tabular-nums pointer-events-none">
+                {filteredItems.length}
+              </span>
+            )}
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => handleSearchChange("")}
+                aria-label="Clear search"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground/50 hover:text-muted-foreground transition-colors cursor-pointer"
+              >
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+                  <path d="M18 6 6 18M6 6l12 12"/>
+                </svg>
+              </button>
+            )}
+          </div>
+        </div>
+
         {/* Category tabs */}
         <div className="px-3 sm:px-4 py-1.5 sm:py-2 flex items-center gap-1 overflow-x-auto" role="tablist" aria-label="Filter by category">
           <button
@@ -338,7 +388,7 @@ export function LiveFeed() {
           {!isLoading && visibleItems.length > 0 && (
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2 sm:gap-3">
               {visibleItems.map((item) => (
-                <FeedCard key={item.id} item={item} isNew={newIds.has(item.id)} />
+                <FeedCard key={item.id} item={item} isNew={newIds.has(item.id)} searchQuery={searchQuery.trim()} />
               ))}
             </div>
           )}
@@ -362,7 +412,20 @@ export function LiveFeed() {
 
           {!isLoading && filteredItems.length === 0 && (
             <div className="flex flex-col items-center justify-center gap-2 py-20">
-              {grouped.size > 0 ? (
+              {searchQuery.trim() ? (
+                <>
+                  <p className="text-sm sm:text-xs text-muted-foreground">
+                    No articles match &ldquo;{searchQuery.trim()}&rdquo;
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => handleSearchChange("")}
+                    className="text-xs text-primary hover:underline cursor-pointer"
+                  >
+                    Clear search
+                  </button>
+                </>
+              ) : grouped.size > 0 ? (
                 <>
                   <p className="text-sm sm:text-xs text-muted-foreground">
                     No articles match current filters.
